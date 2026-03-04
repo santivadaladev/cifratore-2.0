@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CIFRATORE — Codice Segreto</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a0e;
+    --panel: #0a1520;
+    --border: #0f3460;
+    --accent: #00f5c8;
+    --accent2: #ff2d6b;
+    --accent3: #f5c800;
+    --text: #c0e8d5;
+    --dim: #3a6655;
+    --glow: 0 0 18px #00f5c888;
+    --glow2: 0 0 18px #ff2d6b88;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,245,200,0.015) 2px,
+      rgba(0,245,200,0.015) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* Grid background */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,200,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,200,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { position: relative; z-index: 1; width: 100%; max-width: 820px; }
+
+  header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: clamp(2rem, 6vw, 3.8rem);
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    text-shadow: var(--glow), 0 0 60px #00f5c844;
+    animation: flicker 6s infinite;
+  }
+
+  .logo span { color: var(--accent2); text-shadow: var(--glow2); }
+
+  .subtitle {
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    margin-top: 8px;
+    text-transform: uppercase;
+  }
+
+  @keyframes flicker {
+    0%,95%,100% { opacity: 1; }
+    96% { opacity: 0.85; }
+    97% { opacity: 1; }
+    98% { opacity: 0.7; }
+    99% { opacity: 1; }
+  }
+
+  /* Cipher selector */
+  .cipher-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    clip-path: polygon(4px 0%, 100% 0%, calc(100% - 4px) 100%, 0% 100%);
+  }
+
+  .tab-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: var(--glow);
+  }
+
+  .tab-btn.active {
+    background: rgba(0,245,200,0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: var(--glow);
+  }
+
+  /* Panel */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 28px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scan 3s linear infinite;
+  }
+
+  @keyframes scan {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  .panel-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  textarea {
+    width: 100%;
+    background: #020810;
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    padding: 16px;
+    resize: vertical;
+    min-height: 120px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    caret-color: var(--accent2);
+  }
+
+  textarea:focus {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 20px rgba(0,245,200,0.05), var(--glow);
+  }
+
+  textarea::placeholder { color: var(--dim); }
+
+  /* Caesar shift row */
+  .options-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .options-row label {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+
+  .shift-input {
+    background: #020810;
+    border: 1px solid var(--border);
+    color: var(--accent3);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    padding: 6px 12px;
+    width: 80px;
+    outline: none;
+    text-align: center;
+  }
+
+  .shift-input:focus { border-color: var(--accent3); }
+
+  .key-input {
+    background: #020810;
+    border: 1px solid var(--border);
+    color: var(--accent3);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.9rem;
+    padding: 6px 12px;
+    width: 200px;
+    outline: none;
+  }
+
+  .key-input:focus { border-color: var(--accent3); }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 11px 24px;
+    cursor: pointer;
+    border: 1px solid;
+    transition: all 0.2s;
+    clip-path: polygon(6px 0%, 100% 0%, calc(100% - 6px) 100%, 0% 100%);
+  }
+
+  .btn-cipher {
+    background: rgba(0,245,200,0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn-cipher:hover {
+    background: var(--accent);
+    color: var(--bg);
+    box-shadow: var(--glow);
+  }
+
+  .btn-decipher {
+    background: rgba(255,45,107,0.1);
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+  .btn-decipher:hover {
+    background: var(--accent2);
+    color: var(--bg);
+    box-shadow: var(--glow2);
+  }
+
+  .btn-copy {
+    background: rgba(245,200,0,0.07);
+    border-color: var(--accent3);
+    color: var(--accent3);
+    margin-left: auto;
+  }
+  .btn-copy:hover {
+    background: var(--accent3);
+    color: var(--bg);
+  }
+
+  .btn-clear {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--dim);
+  }
+  .btn-clear:hover {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  /* Output */
+  .output-box {
+    width: 100%;
+    background: #020810;
+    border: 1px solid var(--border);
+    color: var(--accent3);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    padding: 16px;
+    min-height: 120px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    position: relative;
+    transition: all 0.3s;
+    letter-spacing: 0.05em;
+  }
+
+  .output-box.flash {
+    border-color: var(--accent);
+    box-shadow: var(--glow), inset 0 0 30px rgba(0,245,200,0.07);
+  }
+
+  /* Cipher info */
+  .cipher-info {
+    font-size: 0.7rem;
+    color: var(--dim);
+    letter-spacing: 0.08em;
+    line-height: 1.6;
+    margin-top: 10px;
+    padding: 10px;
+    border-left: 2px solid var(--border);
+  }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.65rem;
+    color: var(--dim);
+    letter-spacing: 0.1em;
+    margin-top: 8px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .status-active { color: var(--accent); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background: rgba(0,245,200,0.15);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    padding: 12px 20px;
+    z-index: 1000;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s;
+    clip-path: polygon(6px 0%, 100% 0%, calc(100% - 6px) 100%, 0% 100%);
+  }
+
+  .toast.show {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  /* Hidden cipher options */
+  .cipher-options { display: none; }
+  .cipher-options.visible { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  .corner-deco {
+    position: absolute;
+    width: 12px; height: 12px;
+    border-color: var(--accent);
+    border-style: solid;
+    opacity: 0.5;
+  }
+  .corner-deco.tl { top: 6px; left: 6px; border-width: 1px 0 0 1px; }
+  .corner-deco.tr { top: 6px; right: 6px; border-width: 1px 1px 0 0; }
+  .corner-deco.bl { bottom: 6px; left: 6px; border-width: 0 0 1px 1px; }
+  .corner-deco.br { bottom: 6px; right: 6px; border-width: 0 1px 1px 0; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo">CIFRA<span>TOR</span>E</div>
+    <div class="subtitle">Sistema di Cifratura Avanzato — v2.0</div>
+  </header>
+
+  <!-- Cipher tabs -->
+  <div class="cipher-tabs">
+    <button class="tab-btn active" onclick="selectCipher('caesar')">Cesare</button>
+    <button class="tab-btn" onclick="selectCipher('vigenere')">Vigenère</button>
+    <button class="tab-btn" onclick="selectCipher('atbash')">Atbash</button>
+    <button class="tab-btn" onclick="selectCipher('rot13')">ROT-13</button>
+    <button class="tab-btn" onclick="selectCipher('morse')">Morse</button>
+    <button class="tab-btn" onclick="selectCipher('binary')">Binario</button>
+    <button class="tab-btn" onclick="selectCipher('reverse')">Inverso</button>
+    <button class="tab-btn" onclick="selectCipher('rail')">Rail Fence</button>
+  </div>
+
+  <!-- Input Panel -->
+  <div class="panel">
+    <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+    <div class="corner-deco bl"></div><div class="corner-deco br"></div>
+
+    <div class="panel-label">Testo di Input</div>
+    <textarea id="inputText" placeholder="Scrivi qui il testo da cifrare o decifrare..."></textarea>
+
+    <!-- Options per cifrario -->
+    <div class="options-row">
+      <div id="opt-caesar" class="cipher-options visible">
+        <label>Scorrimento:</label>
+        <input type="number" id="caesarShift" class="shift-input" value="3" min="1" max="25">
+        <span style="font-size:0.7rem;color:var(--dim)">(1–25)</span>
+      </div>
+      <div id="opt-vigenere" class="cipher-options">
+        <label>Chiave:</label>
+        <input type="text" id="vigenereKey" class="key-input" placeholder="es. SEGRETO" maxlength="30">
+      </div>
+      <div id="opt-rail" class="cipher-options">
+        <label>Binari:</label>
+        <input type="number" id="railCount" class="shift-input" value="3" min="2" max="10">
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-cipher" onclick="process('encode')">▶ Cifra</button>
+      <button class="btn btn-decipher" onclick="process('decode')">◀ Decifra</button>
+      <button class="btn btn-clear" onclick="clearAll()">✕ Pulisci</button>
+    </div>
+  </div>
+
+  <!-- Output Panel -->
+  <div class="panel">
+    <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+    <div class="corner-deco bl"></div><div class="corner-deco br"></div>
+
+    <div class="panel-label">Risultato</div>
+    <div class="output-box" id="outputBox">Il testo cifrato/decifrato apparirà qui...</div>
+
+    <div class="btn-row">
+      <button class="btn btn-copy" onclick="copyOutput()">⎘ Copia</button>
+    </div>
+
+    <div class="status-bar">
+      <span>CIFRAT: <span class="status-active" id="cipherLabel">CESARE (shift=3)</span></span>
+      <span>CHAR IN: <span class="status-active" id="charIn">0</span> | OUT: <span class="status-active" id="charOut">0</span></span>
+    </div>
+  </div>
+
+  <!-- Info Panel -->
+  <div class="panel">
+    <div class="panel-label">Informazioni sul Cifrario</div>
+    <div class="cipher-info" id="cipherInfo">
+      Il <strong style="color:var(--accent)">Cifrario di Cesare</strong> è uno dei più antichi metodi di cifratura. Ogni lettera viene sostituita da quella che si trova N posizioni avanti nell'alfabeto. Usato da Giulio Cesare con scorrimento 3.
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">✓ COPIATO NEGLI APPUNTI</div>
+
+<script>
+let currentCipher = 'caesar';
+
+const cipherInfos = {
+  caesar: 'Il <strong style="color:var(--accent)">Cifrario di Cesare</strong> è uno dei più antichi metodi di cifratura. Ogni lettera viene sostituita da quella che si trova N posizioni avanti nell\'alfabeto. Usato da Giulio Cesare con scorrimento 3.',
+  vigenere: 'Il <strong style="color:var(--accent)">Cifrario di Vigenère</strong> usa una parola chiave ripetuta per cifrare il testo. Ogni lettera viene shiftata di una quantità diversa in base alla lettera corrispondente della chiave. Molto più sicuro del Cesare semplice.',
+  atbash: 'Il <strong style="color:var(--accent)">Cifrario Atbash</strong> è un antico cifrario ebraico dove A↔Z, B↔Y, C↔X, ecc. L\'alfabeto viene completamente invertito. Non usa chiavi — è sempre auto-inverso.',
+  rot13: 'Il <strong style="color:var(--accent)">ROT-13</strong> è un caso speciale del Cesare con scorrimento fisso di 13. Poiché l\'alfabeto ha 26 lettere, applicarlo due volte restituisce il testo originale. Molto usato online.',
+  morse: 'Il <strong style="color:var(--accent)">Codice Morse</strong> converte lettere e numeri in sequenze di punti (.) e linee (—). Inventato da Samuel Morse nel 1837 per la telegrafia. Separatore tra lettere: spazio. Tra parole: /.',
+  binary: 'La <strong style="color:var(--accent)">Codifica Binaria</strong> converte ogni carattere nel suo valore ASCII espresso in 8 bit (0 e 1). È la base del funzionamento di tutti i computer moderni.',
+  reverse: 'Il <strong style="color:var(--accent)">Cifrario Inverso</strong> semplicemente capovolge l\'intero testo. Semplice ma efficace come primo livello di offuscamento. Decifra e cifra usano la stessa operazione.',
+  rail: 'Il <strong style="color:var(--accent)">Rail Fence Cipher</strong> scrive il testo in diagonale su N "binari" e poi li legge riga per riga. Il numero di binari è la chiave. Esempio con 3 binari: H.E.L.L.O diventa HO-EL-L.'
+};
+
+function selectCipher(cipher) {
+  currentCipher = cipher;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+
+  document.querySelectorAll('.cipher-options').forEach(o => o.classList.remove('visible'));
+  const opt = document.getElementById('opt-' + cipher);
+  if (opt) opt.classList.add('visible');
+
+  document.getElementById('cipherInfo').innerHTML = cipherInfos[cipher];
+  updateStatus();
+}
+
+function updateStatus() {
+  const shift = document.getElementById('caesarShift')?.value || 3;
+  const key = document.getElementById('vigenereKey')?.value || '—';
+  const rail = document.getElementById('railCount')?.value || 3;
+  const labels = {
+    caesar: `CESARE (shift=${shift})`,
+    vigenere: `VIGENÈRE (key=${key.toUpperCase() || '—'})`,
+    atbash: 'ATBASH',
+    rot13: 'ROT-13',
+    morse: 'MORSE',
+    binary: 'BINARIO',
+    reverse: 'INVERSO',
+    rail: `RAIL FENCE (binari=${rail})`
+  };
+  document.getElementById('cipherLabel').textContent = labels[currentCipher];
+
+  const input = document.getElementById('inputText').value;
+  document.getElementById('charIn').textContent = input.length;
+  document.getElementById('charOut').textContent = document.getElementById('outputBox').textContent.replace('Il testo cifrato/decifrato apparirà qui...','').length;
+}
+
+document.getElementById('inputText').addEventListener('input', updateStatus);
+document.getElementById('caesarShift').addEventListener('input', updateStatus);
+document.getElementById('vigenereKey').addEventListener('input', updateStatus);
+
+// ===== CIPHER FUNCTIONS =====
+
+function caesarEncode(text, shift) {
+  shift = ((shift % 26) + 26) % 26;
+  return text.replace(/[a-zA-Z]/g, c => {
+    const base = c <= 'Z' ? 65 : 97;
+    return String.fromCharCode((c.charCodeAt(0) - base + shift) % 26 + base);
+  });
+}
+
+function caesarDecode(text, shift) { return caesarEncode(text, -shift); }
+
+function vigenereEncode(text, key) {
+  if (!key) return text;
+  key = key.toUpperCase().replace(/[^A-Z]/g,'');
+  if (!key.length) return text;
+  let ki = 0;
+  return text.replace(/[a-zA-Z]/g, c => {
+    const base = c <= 'Z' ? 65 : 97;
+    const shift = key[ki % key.length].charCodeAt(0) - 65;
+    ki++;
+    return String.fromCharCode((c.charCodeAt(0) - base + shift) % 26 + base);
+  });
+}
+
+function vigenereDecode(text, key) {
+  if (!key) return text;
+  key = key.toUpperCase().replace(/[^A-Z]/g,'');
+  if (!key.length) return text;
+  let ki = 0;
+  return text.replace(/[a-zA-Z]/g, c => {
+    const base = c <= 'Z' ? 65 : 97;
+    const shift = key[ki % key.length].charCodeAt(0) - 65;
+    ki++;
+    return String.fromCharCode((c.charCodeAt(0) - base - shift + 26) % 26 + base);
+  });
+}
+
+function atbash(text) {
+  return text.replace(/[a-zA-Z]/g, c => {
+    const base = c <= 'Z' ? 65 : 97;
+    return String.fromCharCode(base + 25 - (c.charCodeAt(0) - base));
+  });
+}
+
+function rot13(text) { return caesarEncode(text, 13); }
+
+const MORSE = {
+  A:'.-', B:'-...', C:'-.-.', D:'-..', E:'.', F:'..-.', G:'--.', H:'....',
+  I:'..', J:'.---', K:'-.-', L:'.-..', M:'--', N:'-.', O:'---', P:'.--.',
+  Q:'--.-', R:'.-.', S:'...', T:'-', U:'..-', V:'...-', W:'.--', X:'-..-',
+  Y:'-.--', Z:'--..',
+  '0':'-----','1':'.----','2':'..---','3':'...--','4':'....-',
+  '5':'.....','6':'-....','7':'--...','8':'---..','9':'----.'
+};
+const MORSE_REV = Object.fromEntries(Object.entries(MORSE).map(([k,v])=>[v,k]));
+
+function morseEncode(text) {
+  return text.toUpperCase().split('').map(c => {
+    if (c === ' ') return '/';
+    return MORSE[c] || c;
+  }).join(' ');
+}
+
+function morseDecode(text) {
+  return text.split(' / ').map(word =>
+    word.split(' ').map(code => MORSE_REV[code] || code).join('')
+  ).join(' ');
+}
+
+function binaryEncode(text) {
+  return text.split('').map(c => c.charCodeAt(0).toString(2).padStart(8,'0')).join(' ');
+}
+
+function binaryDecode(text) {
+  return text.trim().split(/\s+/).map(b => {
+    const code = parseInt(b, 2);
+    return isNaN(code) ? b : String.fromCharCode(code);
+  }).join('');
+}
+
+function reverseText(text) { return text.split('').reverse().join(''); }
+
+function railFenceEncode(text, rails) {
+  if (rails < 2) return text;
+  const fence = Array.from({length: rails}, () => []);
+  let rail = 0, dir = 1;
+  for (const c of text) {
+    fence[rail].push(c);
+    if (rail === 0) dir = 1;
+    if (rail === rails - 1) dir = -1;
+    rail += dir;
+  }
+  return fence.map(r => r.join('')).join('');
+}
+
+function railFenceDecode(text, rails) {
+  if (rails < 2) return text;
+  const n = text.length;
+  const pattern = [];
+  let rail = 0, dir = 1;
+  for (let i = 0; i < n; i++) {
+    pattern.push(rail);
+    if (rail === 0) dir = 1;
+    if (rail === rails - 1) dir = -1;
+    rail += dir;
+  }
+  const indices = Array.from({length: n}, (_,i) => i).sort((a,b) => pattern[a]-pattern[b] || a-b);
+  const result = new Array(n);
+  for (let i = 0; i < n; i++) result[indices[i]] = text[i];
+  return result.join('');
+}
+
+// ===== MAIN PROCESS =====
+
+function process(mode) {
+  const text = document.getElementById('inputText').value;
+  if (!text.trim()) return;
+
+  let result = '';
+  const shift = parseInt(document.getElementById('caesarShift').value) || 3;
+  const key = document.getElementById('vigenereKey').value;
+  const rails = parseInt(document.getElementById('railCount').value) || 3;
+
+  switch(currentCipher) {
+    case 'caesar':   result = mode==='encode' ? caesarEncode(text, shift) : caesarDecode(text, shift); break;
+    case 'vigenere': result = mode==='encode' ? vigenereEncode(text, key) : vigenereDecode(text, key); break;
+    case 'atbash':   result = atbash(text); break;
+    case 'rot13':    result = rot13(text); break;
+    case 'morse':    result = mode==='encode' ? morseEncode(text) : morseDecode(text); break;
+    case 'binary':   result = mode==='encode' ? binaryEncode(text) : binaryDecode(text); break;
+    case 'reverse':  result = reverseText(text); break;
+    case 'rail':     result = mode==='encode' ? railFenceEncode(text, rails) : railFenceDecode(text, rails); break;
+  }
+
+  const box = document.getElementById('outputBox');
+  box.textContent = result;
+  box.classList.add('flash');
+  setTimeout(() => box.classList.remove('flash'), 600);
+
+  document.getElementById('charOut').textContent = result.length;
+  updateStatus();
+}
+
+function clearAll() {
+  document.getElementById('inputText').value = '';
+  document.getElementById('outputBox').textContent = 'Il testo cifrato/decifrato apparirà qui...';
+  document.getElementById('charIn').textContent = '0';
+  document.getElementById('charOut').textContent = '0';
+}
+
+function copyOutput() {
+  const text = document.getElementById('outputBox').textContent;
+  if (text === 'Il testo cifrato/decifrato apparirà qui...') return;
+  navigator.clipboard.writeText(text).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  });
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+</script>
+</body>
+</html>
